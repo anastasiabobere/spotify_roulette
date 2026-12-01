@@ -1,5 +1,4 @@
 # saved
 node_modules
 .env
-db.js
 Local instance MySQL80.session.sql

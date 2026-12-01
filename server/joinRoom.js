@@ -1,9 +1,9 @@
 import { db } from "./db.js";
+import { parseList } from "./util.js";
 
 const joinRoom = async (req, res) => {
   const { roomNumber, userID } = req.body;
 
-  // Validate required inputs
   if (!roomNumber || !userID) {
     return res.status(400).json({
       success: false,
@@ -12,52 +12,29 @@ const joinRoom = async (req, res) => {
   }
 
   try {
-    // Fetch room details from the database
-    const query = "SELECT * FROM rooms WHERE room_number = ?";
-    const [rows] = await db.query(query, [roomNumber]);
-
+    const [rows] = await db.query(
+      "SELECT hosts_id, participants FROM rooms WHERE room_number = ?",
+      [String(roomNumber).trim()],
+    );
     if (rows.length === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Room not found." });
+      return res.status(404).json({ success: false, message: "Room not found." });
     }
 
     const room = rows[0];
-    let participants;
+    const participants = parseList(room.participants);
+    const id = String(userID);
 
-    // participants is already parsed by MySQL as an object
-    participants = room.participants || [];
-    if (!Array.isArray(participants)) {
-      console.error("Invalid participants format:", participants);
-      participants = [];
+    if (id !== String(room.hosts_id) && !participants.includes(id)) {
+      participants.push(id);
+      await db.query("UPDATE rooms SET participants = ? WHERE room_number = ?", [
+        JSON.stringify(participants),
+        String(roomNumber).trim(),
+      ]);
     }
 
-    // Ensure userID is treated as a string
-    const userIDString = userID.toString();
-
-    // Add user to the participants list if not already present
-    if (!participants.includes(userIDString)) {
-      participants.push(userIDString);
-
-      // Update the participants field in the database
-      const participantsJson = JSON.stringify(participants);
-      console.log("Storing participants as JSON:", participantsJson);
-      const updateQuery =
-        "UPDATE rooms SET participants = ? WHERE room_number = ?";
-      await db.query(updateQuery, [participantsJson, roomNumber]);
-
-      console.log(
-        `User ${userIDString} successfully joined room ${roomNumber}`,
-      );
-      console.log("Updated participants array:", participants);
-    } else {
-      console.log(`User ${userIDString} is already in room ${roomNumber}`);
-    }
-
-    // Respond with the room URL
     res.status(200).json({
       success: true,
-      roomUrl: `/room/${roomNumber}`,
+      roomUrl: `/room/${String(roomNumber).trim()}`,
     });
   } catch (error) {
     console.error("Error in joinRoom function:", error);

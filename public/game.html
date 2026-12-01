@@ -11,15 +11,18 @@
       crossorigin="anonymous"></script>
     <link rel="stylesheet" href="/css/bg.css" />
     <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/css/game.css" />
     <title>Spotify roulette | Game in process</title>
   </head>
   <body>
     <section id="game">
       <div class="songs">
         <div id="song">
-          <img id="song-image" src="img/default-cover.jpg" alt="Song Cover" />
-          <h2 id="song-title">Guess the Song</h2>
-          <h3 id="song-artist">Artist</h3>
+          <img id="song-image" alt="Song cover" style="display: none" />
+          <h2 id="song-title">Loading…</h2>
+          <h3 id="song-artist"></h3>
+          <div id="spotify-embed"><div id="embed-target"></div></div>
+          <button id="play-btn" class="btn-blue">▶ Play song</button>
         </div>
       </div>
 
@@ -28,19 +31,17 @@
           <h3>Your Score: <span id="current-score">0</span></h3>
         </div>
         <div id="round-info">
-          <h3>Round <span id="current-round">1</span> of 10</h3>
+          <h3>
+            Round <span id="current-round">–</span> of
+            <span id="total-rounds">–</span>
+          </h3>
         </div>
+        <div><h3 id="round-timer"></h3></div>
       </div>
 
-      <div class="players">
-        <!-- Players will be dynamically rendered here -->
-      </div>
-
-      <div style="text-align: center; margin-top: 16px">
-        <button id="next-btn" class="btn-green" style="display: none">
-          Next
-        </button>
-      </div>
+      <p id="game-status">Whose song is this? Tap a player.</p>
+      <div class="players" id="players"></div>
+      <div id="end-controls"></div>
     </section>
 
     <div class="background">
@@ -77,5 +78,6 @@
       <span></span>
     </div>
     <script src="/js/game.js"></script>
+    <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
   </body>
 </html>

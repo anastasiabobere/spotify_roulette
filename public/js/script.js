@@ -26,10 +26,12 @@ document.getElementById("createRoom").addEventListener("click", async () => {
   }
 });
 document.getElementById("joinRoom").addEventListener("click", async () => {
-  const roomNumber = document.getElementById("joinRoomInput").value;
+  const roomNumber = document.getElementById("joinRoomInput").value.trim();
   const userData = JSON.parse(localStorage.getItem("userData"));
   if (!userData) {
     alert("Login to spotify first");
+  } else if (!roomNumber) {
+    alert("Enter a room ID first");
   } else {
     const userID = userData.id;
     console.log("Room Number to join:", roomNumber);

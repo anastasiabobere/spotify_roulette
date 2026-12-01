@@ -1,7 +1,64 @@
 import { db } from "../server/db.js";
+import { roomPlayers } from "../server/util.js";
+
+export const ROUNDS = 10;
+
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+/**
+ * Pick the songs for a game.
+ * - Every song knows ALL players that have it in their top tracks (`owners`),
+ *   so if a song is in several people's lists, guessing any of them is correct.
+ * - Songs are picked round-robin across players so nobody dominates the game.
+ */
+export function pickSongs(tracks, players, rounds = ROUNDS) {
+  const bySong = new Map();
+  for (const t of tracks) {
+    if (!bySong.has(t.songId)) {
+      bySong.set(t.songId, {
+        trackId: t.songId,
+        name: t.name,
+        artists: t.artists,
+        cover: t.cover || "",
+        owners: [],
+      });
+    }
+    const song = bySong.get(t.songId);
+    const owner = String(t.userId);
+    if (!song.owners.includes(owner)) song.owners.push(owner);
+  }
+
+  const pools = shuffle(players).map((pid) =>
+    shuffle([...bySong.values()].filter((s) => s.owners.includes(pid))),
+  );
+
+  const picked = [];
+  const used = new Set();
+  let progress = true;
+  while (picked.length < rounds && progress) {
+    progress = false;
+    for (const pool of pools) {
+      while (pool.length && used.has(pool[pool.length - 1].trackId)) pool.pop();
+      const song = pool.pop();
+      if (!song) continue;
+      used.add(song.trackId);
+      picked.push(song);
+      progress = true;
+      if (picked.length >= rounds) break;
+    }
+  }
+  return shuffle(picked);
+}
 
 const startGame = async (req, res) => {
-  const { roomNumber } = req.body;
+  const { roomNumber, userId } = req.body;
   if (!roomNumber)
     return res.status(400).json({ error: "Room number is required" });
 
@@ -13,82 +70,43 @@ const startGame = async (req, res) => {
     if (roomRows.length === 0)
       return res.status(404).json({ error: "Room not found" });
 
-    const { hosts_id } = roomRows[0];
-
-    // participants is already parsed by MySQL as an object
-    let participants = roomRows[0].participants || [];
-    if (!Array.isArray(participants)) participants = [];
-
-    // Always include host in participants
-    if (hosts_id && !participants.includes(hosts_id)) {
-      participants.push(hosts_id);
+    const room = roomRows[0];
+    if (userId && String(userId) !== String(room.hosts_id)) {
+      return res.status(403).json({ error: "Only the host can start the game" });
     }
 
-    console.log("Final participants list:", participants);
-
-    // persist participants & mark game started
-    await db.query(
-      "UPDATE rooms SET participants = ?, game_started = ? WHERE room_number = ?",
-      [JSON.stringify(participants), true, roomNumber],
+    const players = roomPlayers(room);
+    const placeholders = players.map(() => "?").join(",");
+    const [tracks] = await db.query(
+      `SELECT userId, songId, name, artists, cover FROM tracks WHERE userId IN (${placeholders})`,
+      players,
     );
 
-    // collect tracks balanced per user (target total 10)
-    const targetTotal = 10;
-    const perUser = Math.max(1, Math.ceil(targetTotal / participants.length));
-    let collected = [];
-
-    for (const pid of participants) {
-      const [userTracks] = await db.query(
-        `SELECT name, artists, COALESCE(cover,'') as cover, COALESCE(preview_url,'') as preview_url, songId, userId as ownerId
-         FROM tracks WHERE userId = ? ORDER BY RAND() LIMIT ?`,
-        [pid, perUser],
-      );
-      collected = collected.concat(userTracks || []);
+    const songs = pickSongs(tracks, players);
+    if (songs.length === 0) {
+      return res.status(400).json({
+        error:
+          "No songs found for the players in this room. Everyone needs to log in with Spotify first.",
+      });
     }
 
-    // if we still have < targetTotal (maybe some users have no tracks), attempt to fill from any user
-    if (collected.length < targetTotal) {
-      const placeholders = participants.map(() => "?").join(",");
-      const [extra] = await db.query(
-        `SELECT name, artists, COALESCE(cover,'') as cover, COALESCE(preview_url,'') as preview_url, songId, userId as ownerId
-         FROM tracks WHERE userId IN (${placeholders}) ORDER BY RAND() LIMIT ?`,
-        [...participants, targetTotal - collected.length],
-      );
-      collected = collected.concat(extra || []);
-    }
-
-    // shuffle and slice to exactly targetTotal (or less if not enough)
-    const shuffled = collected
-      .sort(() => Math.random() - 0.5)
-      .slice(0, Math.min(targetTotal, collected.length));
-
-    // normalize song objects and add answered flag
-    const songs = shuffled.map((t) => ({
-      trackId: t.songId,
-      name: t.name,
-      artists: t.artists,
-      cover: t.cover || "",
-      preview_url: t.preview_url || "",
-      ownerId: t.ownerId?.toString(),
-      answered: false,
-    }));
-
-    // save game session
     await db.query(
-      "REPLACE INTO game_sessions (room_number, songs, current_index, total) VALUES (?, ?, ?, ?)",
-      [roomNumber, JSON.stringify(songs), 0, songs.length],
+      `REPLACE INTO game_sessions (room_number, songs, current_index, total, started_at, round_started_at)
+       VALUES (?, ?, 0, ?, NOW(), NOW())`,
+      [roomNumber, JSON.stringify(songs), songs.length],
     );
-
-    // reset scores
-    await db.query("DELETE FROM game_scores WHERE room_number = ?", [
-      roomNumber,
-    ]);
-    for (const pid of participants) {
+    await db.query("DELETE FROM game_guesses WHERE room_number = ?", [roomNumber]);
+    await db.query("DELETE FROM game_scores WHERE room_number = ?", [roomNumber]);
+    for (const pid of players) {
       await db.query(
         "INSERT INTO game_scores (room_number, user_id, score) VALUES (?, ?, 0)",
         [roomNumber, pid],
       );
     }
+    await db.query(
+      "UPDATE rooms SET game_started = TRUE WHERE room_number = ?",
+      [roomNumber],
+    );
 
     res.status(200).json({
       success: true,

@@ -1,0 +1,44 @@
+/* Extra styles for the game screen (kept separate from main.scss) */
+#spotify-embed {
+  margin: 0.75rem auto;
+  max-width: 360px;
+}
+#play-btn {
+  margin-bottom: 0.5rem;
+}
+#game-status {
+  text-align: center;
+  font-size: 1.2rem;
+  min-height: 1.6em;
+}
+#game .players .player {
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+#game .players.locked .player {
+  cursor: default;
+}
+#game .player.picked {
+  box-shadow: 0 0 0 4px #f5f5dc;
+}
+#game .player.owner {
+  box-shadow: 0 0 0 4px #1db954;
+}
+#game .player.picked.wrong {
+  box-shadow: 0 0 0 4px #e0475b;
+}
+#game .player .guessed-mark {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+#end-controls {
+  text-align: center;
+  margin-top: 1.5rem;
+}
+#end-controls button {
+  margin: 0 0.5rem;
+}

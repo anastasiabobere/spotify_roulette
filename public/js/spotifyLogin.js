@@ -10,27 +10,37 @@ function getUser() {
 }
 
 async function loadMyTracks(user) {
+  const wrap = document.getElementById("my-tracks");
   const list = document.getElementById("top-tracks");
   if (!list || !user) return;
   try {
     const res = await fetch(`/api/user/${encodeURIComponent(user.id)}/tracks`);
     const data = await res.json();
+    const tracks = data.tracks || [];
     list.innerHTML = "";
-    (data.tracks || []).forEach((t) => {
+    tracks.forEach((t, i) => {
       const li = document.createElement("li");
-      li.textContent = `${t.name} by ${t.artists}`;
+      const num = document.createElement("span");
+      num.textContent = i + 1;
+      const text = document.createElement("span");
+      text.textContent = t.name + " ";
+      const artist = document.createElement("span");
+      artist.className = "artist";
+      artist.textContent = "· " + t.artists;
+      text.appendChild(artist);
+      li.append(num, text);
       list.appendChild(li);
     });
-    if (!data.tracks?.length) {
-      list.innerHTML =
-        "<li>No top tracks found for the last 4 weeks — listen to some music and log in again!</li>";
-    }
+    document.getElementById("track-count").textContent = tracks.length
+      ? `${tracks.length} songs`
+      : "none yet — listen to some music and log in again";
+    wrap.hidden = false;
   } catch (err) {
     console.error("Failed to load tracks", err);
   }
 }
 
-window.addEventListener("load", () => {
+window.addEventListener("DOMContentLoaded", () => {
   const params = new URLSearchParams(window.location.hash.substring(1));
 
   if (params.get("error")) {
@@ -53,27 +63,18 @@ window.addEventListener("load", () => {
   localStorage.removeItem("topTracks");
 
   const user = getUser();
-  const loginButton = document.getElementById("login-btn");
-  const logoutButton = document.getElementById("logout-btn");
-  const userInfo = document.querySelector(".div-user-info");
+  document.getElementById("logged-in").hidden = !user;
+  document.getElementById("logged-out").hidden = Boolean(user);
 
   if (user) {
-    loginButton.style.display = "none";
-    logoutButton.style.display = "block";
-    document.getElementById("user-name").textContent =
-      user.display_name || user.id;
-    if (userInfo) userInfo.style.display = "";
+    document.getElementById("user-name").textContent = user.display_name || user.id;
     loadMyTracks(user);
-  } else {
-    loginButton.style.display = "block";
-    logoutButton.style.display = "none";
-    if (userInfo) userInfo.style.display = "none";
   }
 
-  loginButton.addEventListener("click", () => {
+  document.getElementById("login-btn").addEventListener("click", () => {
     window.location.href = "/login";
   });
-  logoutButton.addEventListener("click", () => {
+  document.getElementById("logout-btn").addEventListener("click", () => {
     localStorage.removeItem("userData");
     window.location.reload();
   });

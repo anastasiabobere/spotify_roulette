@@ -6,18 +6,25 @@ const myId = user?.id ? String(user.id) : null;
 
 const $ = (id) => document.getElementById(id);
 const els = {
+  hud: $("hud"),
+  songCard: $("song-card"),
   image: $("song-image"),
   title: $("song-title"),
   artist: $("song-artist"),
   playBtn: $("play-btn"),
-  timer: $("round-timer"),
+  timer: $("timer"),
+  timerBar: $("timer-bar"),
+  timerText: $("round-timer"),
   round: $("current-round"),
   total: $("total-rounds"),
   score: $("current-score"),
   status: $("game-status"),
   players: $("players"),
+  results: $("results"),
+  leaderboard: $("leaderboard"),
   end: $("end-controls"),
 };
+const RING = 163.36; // circumference of the timer circle (r = 26)
 
 if (!myId) {
   alert("Log in with Spotify first.");
@@ -29,6 +36,7 @@ let roundIndex = null;
 let phase = null;
 let pendingPick = null; // guess sent but not yet confirmed by the server
 let leaderboardShownFor = null;
+let lastPlayersKey = "";
 
 // ---------- Spotify embed player ----------
 // Spotify removed 30s preview URLs from the API, so we play songs through
@@ -71,41 +79,56 @@ function stopTrack() {
 els.playBtn.addEventListener("click", () => embedController?.play());
 
 // ---------- Rendering ----------
+function nameOf(state, id) {
+  return state.players.find((p) => p.id === id)?.name || id;
+}
+
 function renderPlayers(state) {
   const owners = state.current?.owners || [];
   const picked = state.myGuess?.guessedUserId || pendingPick;
   const locked = state.phase !== "guessing" || Boolean(picked);
 
-  els.players.classList.toggle("locked", locked);
+  // Skip re-rendering when nothing visible changed (keeps taps smooth)
+  const key = JSON.stringify([state.phase, state.currentIndex, picked, owners, state.guessedBy, state.players]);
+  if (key === lastPlayersKey) return;
+  lastPlayersKey = key;
+
   els.players.innerHTML = "";
   state.players.forEach((p) => {
-    const div = document.createElement("div");
-    div.className = "player";
-    if (p.id === picked) div.classList.add("picked");
+    const guessed = state.phase === "guessing" && state.guessedBy?.includes(p.id);
+    const tile = playerTile(p, {
+      clickable: true,
+      isHost: p.id === state.hostId,
+      isMe: p.id === myId,
+      badge: guessed ? "✓" : null,
+    });
+    tile.disabled = locked;
+    if (p.id === picked) tile.classList.add("picked");
     if (state.phase === "reveal") {
-      if (owners.includes(p.id)) div.classList.add("owner");
-      else if (p.id === picked) div.classList.add("wrong");
+      if (owners.includes(p.id)) tile.classList.add("owner");
+      else if (p.id === picked) tile.classList.add("wrong");
+      else tile.classList.add("dimmed");
     }
-
-    const name = document.createElement("h3");
-    name.textContent =
-      (p.id === state.hostId ? "👑 " : "") + p.name + (p.id === myId ? " (you)" : "");
-    div.appendChild(name);
-
-    if (state.phase === "guessing" && state.guessedBy?.includes(p.id)) {
-      const mark = document.createElement("span");
-      mark.className = "guessed-mark";
-      mark.textContent = "✓ guessed";
-      div.appendChild(mark);
-    }
-
-    if (!locked) div.addEventListener("click", () => guess(p.id, state));
-    els.players.appendChild(div);
+    if (!locked) tile.addEventListener("click", () => guess(p.id, state));
+    els.players.appendChild(tile);
   });
 }
 
-function nameOf(state, id) {
-  return state.players.find((p) => p.id === id)?.name || id;
+function setStatus(text, tone = "") {
+  els.status.textContent = text;
+  els.status.className = "status" + (tone ? " " + tone : "");
+}
+
+function renderTimer(state) {
+  if (state.phase === "guessing") {
+    els.timer.style.visibility = "";
+    els.timerText.textContent = state.secondsLeft;
+    const fraction = state.secondsLeft / (state.guessSeconds || 20);
+    els.timerBar.style.strokeDashoffset = String(RING * (1 - fraction));
+    els.timer.classList.toggle("low", state.secondsLeft <= 5);
+  } else {
+    els.timer.style.visibility = "hidden";
+  }
 }
 
 function renderRound(state) {
@@ -114,72 +137,82 @@ function renderRound(state) {
   els.total.textContent = state.total;
   els.title.textContent = song.name;
   els.artist.textContent = song.artists;
-  if (song.cover) {
-    els.image.src = song.cover;
-    els.image.style.display = "";
-  } else {
-    els.image.style.display = "none";
-  }
+  if (song.cover) els.image.src = song.cover;
+  else els.image.removeAttribute("src");
+
+  renderTimer(state);
 
   if (state.phase === "guessing") {
-    els.timer.textContent = `⏱ ${state.secondsLeft}s`;
     const picked = state.myGuess?.guessedUserId || pendingPick;
-    els.status.textContent = picked
-      ? `You picked ${nameOf(state, picked)} — waiting for others (${state.guessedCount}/${state.players.length})`
-      : "Whose song is this? Tap a player.";
+    setStatus(
+      picked
+        ? `You picked ${nameOf(state, picked)} · ${state.guessedCount}/${state.players.length} guessed`
+        : "Whose song is this?",
+      picked ? "muted" : "",
+    );
   } else {
-    els.timer.textContent = "";
     const owners = (song.owners || []).map((id) => nameOf(state, id));
-    let text = `It was ${owners.join(" & ")}'s song!`;
-    if (state.myGuess) text += state.myGuess.correct ? " ✅ +1" : " ❌";
-    else text += " (you didn't guess)";
-    els.status.textContent = text;
+    const whose = `${owners.join(" & ")}'s song`;
+    if (!state.myGuess) setStatus(`It was ${whose} · you didn't guess`, "muted");
+    else if (state.myGuess.correct) setStatus(`Correct! It was ${whose} · +1`, "good");
+    else setStatus(`Nope, it was ${whose}`, "bad");
   }
 
   renderPlayers(state);
+}
+
+function showPlayingView(visible) {
+  els.songCard.hidden = !visible;
+  els.players.hidden = !visible;
+  els.status.hidden = !visible;
+  els.timer.style.visibility = visible ? "" : "hidden";
+  els.results.hidden = visible;
 }
 
 async function renderLeaderboard(state) {
   if (leaderboardShownFor === state.sessionId) return;
   leaderboardShownFor = state.sessionId;
   stopTrack();
-
-  els.title.textContent = "Game over!";
-  els.artist.textContent = "";
-  els.image.style.display = "none";
-  els.timer.textContent = "";
-  els.status.textContent = "Final leaderboard";
+  showPlayingView(false);
+  els.round.textContent = state.total;
+  els.total.textContent = state.total;
 
   const res = await fetch(`/api/game/leaderboard/${roomNumber}`);
   const data = await res.json();
-  els.players.classList.add("locked");
-  els.players.innerHTML = "";
+  els.leaderboard.innerHTML = "";
   (data.leaderboard || []).forEach((row, i) => {
-    const div = document.createElement("div");
-    div.className = "player";
-    const h = document.createElement("h3");
-    const medal = ["🥇", "🥈", "🥉"][i] || `${i + 1}.`;
-    h.textContent = `${medal} ${row.name}: ${row.score} point${row.score === 1 ? "" : "s"}`;
-    div.appendChild(h);
-    els.players.appendChild(div);
+    const li = document.createElement("li");
+    li.className = "enter";
+    li.style.animationDelay = `${i * 60}ms`;
+    const rank = document.createElement("span");
+    rank.className = "rank";
+    rank.textContent = ["🥇", "🥈", "🥉"][i] || i + 1;
+    const name = document.createElement("span");
+    name.textContent = row.name + (String(row.user_id) === myId ? " (you)" : "");
+    const pts = document.createElement("span");
+    pts.className = "pts";
+    pts.textContent = `${row.score} pt${row.score === 1 ? "" : "s"}`;
+    li.append(rank, name, pts);
+    els.leaderboard.appendChild(li);
   });
 
   els.end.innerHTML = "";
   if (myId === state.hostId) {
     const again = document.createElement("button");
-    again.className = "btn-green";
+    again.className = "btn btn-primary";
     again.textContent = "Play again";
     again.onclick = playAgain;
     els.end.appendChild(again);
   } else {
     const wait = document.createElement("p");
+    wait.className = "muted small";
     wait.textContent = "The host can start another game.";
     els.end.appendChild(wait);
   }
-  const home = document.createElement("button");
-  home.className = "btn-blue";
+  const home = document.createElement("a");
+  home.className = "btn btn-ghost";
+  home.href = "/";
   home.textContent = "Back home";
-  home.onclick = () => (window.location.href = "/");
   els.end.appendChild(home);
 }
 
@@ -202,10 +235,12 @@ async function guess(guessedUserId, state) {
     const data = await res.json();
     if (!data.success) {
       pendingPick = null;
-      if (data.message) els.status.textContent = data.message;
+      lastPlayersKey = "";
+      if (data.message) setStatus(data.message, "bad");
     }
   } catch (err) {
     pendingPick = null;
+    lastPlayersKey = "";
     console.error("Failed to submit guess", err);
   }
   poll();
@@ -237,9 +272,7 @@ async function poll() {
   if (polling) return;
   polling = true;
   try {
-    const res = await fetch(
-      `/api/game/state/${roomNumber}?userId=${encodeURIComponent(myId)}`,
-    );
+    const res = await fetch(`/api/game/state/${roomNumber}?userId=${encodeURIComponent(myId)}`);
     if (res.status === 404) {
       els.title.textContent = "Waiting for the game to start…";
       return;
@@ -251,7 +284,8 @@ async function poll() {
       // New game (first load or "play again")
       sessionId = state.sessionId;
       roundIndex = null;
-      els.end.innerHTML = "";
+      lastPlayersKey = "";
+      updateScore();
     }
 
     if (state.phase === "finished") {
@@ -260,10 +294,16 @@ async function poll() {
       return renderLeaderboard(state);
     }
 
+    if (phase === "finished" || els.songCard.hidden) showPlayingView(true);
+
     if (state.currentIndex !== roundIndex) {
       roundIndex = state.currentIndex;
       pendingPick = null;
       playTrack(state.current.trackId);
+      // Replay the entrance animation for the new song
+      els.songCard.classList.remove("enter");
+      void els.songCard.offsetWidth;
+      els.songCard.classList.add("enter");
     }
     if (state.myGuess) pendingPick = null;
     if (phase !== state.phase && state.phase === "reveal") updateScore();
@@ -278,5 +318,4 @@ async function poll() {
 }
 
 poll();
-updateScore();
 setInterval(poll, 1000);

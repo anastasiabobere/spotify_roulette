@@ -3,28 +3,45 @@ const user = JSON.parse(localStorage.getItem("userData") || "null");
 const playersContainer = document.getElementById("players-container");
 const startBtn = document.getElementById("start-game-btn");
 const statusEl = document.getElementById("room-status");
+const countEl = document.getElementById("player-count");
 
-document.getElementById("room-id-display").textContent = "Room ID: " + roomNumber;
+document.getElementById("room-id-display").textContent = roomNumber;
+document.title = `Spotify Roulette · Room ${roomNumber}`;
 
 if (!user) {
   alert("Log in with Spotify first.");
   window.location.href = "/";
 }
 
+const copyBtn = document.getElementById("copy-link-btn");
+copyBtn.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    copyBtn.textContent = "Link copied ✓";
+  } catch {
+    copyBtn.textContent = window.location.href;
+  }
+  setTimeout(() => (copyBtn.textContent = "Copy invite link"), 2000);
+});
+
+let lastRender = "";
 function renderPlayers(players, hostId) {
+  // Only re-render when something changed, so tiles don't flicker every poll
+  const key = JSON.stringify(players);
+  if (key === lastRender) return;
+  lastRender = key;
+
   playersContainer.innerHTML = "";
   players.forEach((p) => {
-    const div = document.createElement("div");
-    div.className = "player";
-    const name = document.createElement("h3");
-    name.textContent = (p.id === hostId ? "👑 " : "") + p.name;
-    const songs = document.createElement("p");
-    songs.textContent = p.trackCount
-      ? `${p.trackCount} songs`
-      : "no songs yet — log in again";
-    div.append(name, songs);
-    playersContainer.appendChild(div);
+    const tile = playerTile(p, {
+      isHost: p.id === hostId,
+      isMe: p.id === user?.id,
+      meta: p.trackCount ? `${p.trackCount} songs` : "no songs",
+    });
+    tile.classList.add("enter");
+    playersContainer.appendChild(tile);
   });
+  countEl.textContent = `· ${players.length}`;
 }
 
 let joined = false;
@@ -32,7 +49,8 @@ async function refresh() {
   try {
     const res = await fetch(`/api/room/${roomNumber}`);
     if (res.status === 404) {
-      playersContainer.innerHTML = '<div class="error">Room not found.</div>';
+      statusEl.textContent = "This room doesn't exist.";
+      startBtn.hidden = true;
       return;
     }
     const data = await res.json();
@@ -56,12 +74,12 @@ async function refresh() {
 
     renderPlayers(data.players, data.hostId);
     const isHost = user && user.id === data.hostId;
-    startBtn.style.display = isHost ? "" : "none";
+    startBtn.hidden = !isHost;
     statusEl.textContent = isHost
       ? data.players.length < 2
         ? "Waiting for friends to join…"
-        : ""
-      : "Waiting for the host to start the game…";
+        : "Start when everyone's in."
+      : "Waiting for the host to start…";
   } catch (err) {
     console.error("Error loading room:", err);
   }

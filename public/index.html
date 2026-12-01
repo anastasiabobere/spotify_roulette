@@ -2,97 +2,89 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="author" content=" Anastasia Bobere" />
-    <meta name="description" content="Spotify Api roulette game" />
-    <meta name="keywords" content="Spotify WEB API Game roulette" />
-    <script
-      src="https://kit.fontawesome.com/1995a9df69.js"
-      crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="css/bg.css" />
-    <link rel="stylesheet" href="css/main.css" />
-    <title>Spotify roulette</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="author" content="Anastasia Bobere" />
+    <meta name="description" content="Guess which friend has the song in their Spotify top tracks." />
+    <meta name="theme-color" content="#13005a" />
+    <link rel="stylesheet" href="/css/bg.css" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <title>Spotify Roulette</title>
   </head>
   <body>
-    <section id="home">
-      <h1>Welcome to Spotify Roulette</h1>
+    <main class="page">
+      <header class="hero">
+        <span class="eyebrow">A party game for your Spotify friends</span>
+        <h1>Spotify<br />Roulette</h1>
+        <p>A song plays. It's from someone's top tracks of the last month. Whose is it?</p>
+      </header>
 
-      <div class="buttons">
-        <input type="text" id="joinRoomInput" placeholder="Please enter id" />
+      <div class="home-grid">
+        <!-- Logged out -->
+        <section class="card stack" id="logged-out" hidden>
+          <h2>Start by logging in</h2>
+          <p class="muted">
+            We read your top 100 tracks from the last 4 weeks. Nothing is posted to
+            your account.
+          </p>
+          <button id="login-btn" class="btn btn-primary btn-block">
+            Log in with Spotify
+          </button>
+        </section>
 
-        <button id="joinRoom" class="btn-blue">Join Room</button>
+        <!-- Logged in -->
+        <section class="card stack" id="logged-in" hidden>
+          <div class="section-head">
+            <h2>Hey, <span id="user-name"></span> 👋</h2>
+            <button id="logout-btn" class="btn btn-ghost btn-small">Log out</button>
+          </div>
+          <button id="createRoom" class="btn btn-primary btn-block">Create a room</button>
+          <div class="divider">or join a friend</div>
+          <form class="join-form" id="join-form">
+            <input
+              type="text"
+              id="joinRoomInput"
+              class="input"
+              placeholder="Room code"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="8"
+              aria-label="Room code"
+            />
+            <button id="joinRoom" class="btn" type="submit">Join</button>
+          </form>
+        </section>
 
-        <button id="createRoom" class="btn-green">Create Room</button>
-        <button id="login-btn" class="btn-blue">Log in with Spotify</button>
-        <button id="logout-btn" class="btn-green" style="display: none">
-          Log out
-        </button>
+        <section class="card stack">
+          <h2>How to play</h2>
+          <ol class="steps">
+            <li><span><strong>Everyone logs in</strong> with Spotify on their own phone.</span></li>
+            <li><span><strong>One person creates a room</strong>, the rest join with the code.</span></li>
+            <li><span><strong>Guess whose song it is.</strong> If it's in several people's lists, any of them counts.</span></li>
+          </ol>
+        </section>
       </div>
-      <div class="bubble-how">
-        <h2>How to play?</h2>
-        <p>
-          Everyone logs in with Spotify, one person creates a room and the
-          others join with the room ID. Each round plays a song from someone's
-          top tracks of the last 4 weeks &mdash; guess whose it is! If the song
-          is in several people's lists, picking any of them counts.
-        </p>
-      </div>
-      <div class="bubble-name">
-        <h2>Made by Anastasia Bobere</h2>
-      </div>
-      <div class="bubble-contact">
-        <h3>
-          <a
-            href="https://anastasiabobere.github.io/anastasia-contact/"
-            target="_blank"
-            >Contact Me</a
-          >
-        </h3>
-      </div>
 
-      <div class="div-user-info">
-        <h2>Welcome, <span id="user-name"></span>!</h2>
-        <h2>Your Top Tracks:</h2>
+      <details class="card tracks" id="my-tracks" hidden>
+        <summary>Your top tracks <span class="muted small" id="track-count"></span></summary>
+        <ol class="track-list" id="top-tracks"></ol>
+      </details>
 
-        <button class="btn-green" id="show">Show Tracks</button>
+      <footer class="footer">
+        <span>Made by Anastasia Bobere</span>
+        <a href="https://anastasiabobere.github.io/anastasia-contact/" target="_blank" rel="noopener">Contact me</a>
+      </footer>
+    </main>
 
-        <ul id="top-tracks"></ul>
-      </div>
-    </section>
-    <div class="background">
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
+    <div class="background" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
       <span></span>
     </div>
-    <script src="js/spotifyLogin.js"></script>
-    <script src="js/script.js"></script>
+
+    <script src="/js/spotifyLogin.js"></script>
+    <script src="/js/script.js"></script>
   </body>
 </html>

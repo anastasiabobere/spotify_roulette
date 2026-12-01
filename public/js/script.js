@@ -1,70 +1,45 @@
-document.getElementById("createRoom").addEventListener("click", async () => {
-  const userData = JSON.parse(localStorage.getItem("userData"));
-  if (!userData) {
-    alert("Login to spotify first");
-  } else {
-    const hostID = userData.id;
-    console.log(userData.id);
-    fetch("/create-room", {
+// Home page: create / join a room.
+const currentUser = () => JSON.parse(localStorage.getItem("userData") || "null");
+
+document.getElementById("createRoom").addEventListener("click", async (e) => {
+  const user = currentUser();
+  if (!user) return alert("Log in with Spotify first");
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/create-room", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hostID }),
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.success) {
-          window.location.href = data.roomUrl;
-        } else {
-          console.error("Room creation failed:", data.message);
-          alert(data.message || "Failed to create room. Please try again.");
-        }
-      })
-      .catch((error) => {
-        console.error("Error in fetch:", error);
-        alert("Error connecting to server. Please try again.");
-      });
+      body: JSON.stringify({ hostID: user.id }),
+    });
+    const data = await res.json();
+    if (data.success) window.location.href = data.roomUrl;
+    else alert(data.message || "Failed to create room. Please try again.");
+  } catch (err) {
+    console.error(err);
+    alert("Error connecting to server. Please try again.");
+  } finally {
+    btn.disabled = false;
   }
 });
-document.getElementById("joinRoom").addEventListener("click", async () => {
+
+document.getElementById("join-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const user = currentUser();
   const roomNumber = document.getElementById("joinRoomInput").value.trim();
-  const userData = JSON.parse(localStorage.getItem("userData"));
-  if (!userData) {
-    alert("Login to spotify first");
-  } else if (!roomNumber) {
-    alert("Enter a room ID first");
-  } else {
-    const userID = userData.id;
-    console.log("Room Number to join:", roomNumber);
+  if (!user) return alert("Log in with Spotify first");
+  if (!roomNumber) return document.getElementById("joinRoomInput").focus();
 
-    try {
-      const response = await fetch("/join-room", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ roomNumber, userID }),
-      });
-
-      const data = await response.json();
-      console.log("Server response:", data);
-      if (data.success) {
-        window.location.href = data.roomUrl;
-      } else {
-        alert(data.message);
-      }
-    } catch (error) {
-      console.error("Error in joinRoom fetch:", error);
-    }
-  }
-});
-document.getElementById("show").addEventListener("click", function () {
-  const topTracks = document.getElementById("top-tracks");
-
-  if (topTracks.style.opacity === "1") {
-    topTracks.style.opacity = "0";
-    this.textContent = "Show Top Tracks";
-  } else {
-    topTracks.style.opacity = "1";
-    this.textContent = "Hide Top Tracks";
+  try {
+    const res = await fetch("/join-room", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomNumber, userID: user.id }),
+    });
+    const data = await res.json();
+    if (data.success) window.location.href = data.roomUrl;
+    else alert(data.message);
+  } catch (err) {
+    console.error("Error joining room:", err);
   }
 });

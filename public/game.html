@@ -2,81 +2,69 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="author" content=" Anastasia Bobere" />
-    <meta name="description" content="Spotify Api roulette game" />
-    <meta name="keywords" content="Spotify WEB API Game roulette" />
-    <script
-      src="https://kit.fontawesome.com/1995a9df69.js"
-      crossorigin="anonymous"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="author" content="Anastasia Bobere" />
+    <meta name="theme-color" content="#13005a" />
     <link rel="stylesheet" href="/css/bg.css" />
     <link rel="stylesheet" href="/css/main.css" />
-    <link rel="stylesheet" href="/css/game.css" />
-    <title>Spotify roulette | Game in process</title>
+    <title>Spotify Roulette · Game</title>
   </head>
   <body>
-    <section id="game">
-      <div class="songs">
-        <div id="song">
-          <img id="song-image" alt="Song cover" style="display: none" />
+    <main class="page page--narrow">
+      <nav class="topbar">
+        <a class="brand" href="/"><span class="brand-dot"></span>Spotify Roulette</a>
+      </nav>
+
+      <div class="hud" id="hud">
+        <div class="stat">
+          <span class="eyebrow">Round</span>
+          <b><span id="current-round">–</span><span class="muted">/<span id="total-rounds">–</span></span></b>
+        </div>
+        <div class="timer" id="timer" aria-live="off">
+          <svg viewBox="0 0 60 60" aria-hidden="true">
+            <circle class="track" cx="30" cy="30" r="26" />
+            <circle class="bar" id="timer-bar" cx="30" cy="30" r="26" stroke-dasharray="163.36" stroke-dashoffset="0" />
+          </svg>
+          <span id="round-timer"></span>
+        </div>
+        <div class="stat">
+          <span class="eyebrow">Score</span>
+          <b id="current-score">0</b>
+        </div>
+      </div>
+
+      <section class="card song" id="song-card">
+        <img id="song-image" class="cover" alt="" />
+        <div class="song-text">
           <h2 id="song-title">Loading…</h2>
           <h3 id="song-artist"></h3>
+        </div>
+        <div class="song-player">
           <div id="spotify-embed"><div id="embed-target"></div></div>
-          <button id="play-btn" class="btn-blue">▶ Play song</button>
+          <button id="play-btn" class="btn btn-ghost btn-small">▶ No sound? Tap to play</button>
         </div>
-      </div>
+      </section>
 
-      <div class="game-info">
-        <div id="score-display">
-          <h3>Your Score: <span id="current-score">0</span></h3>
-        </div>
-        <div id="round-info">
-          <h3>
-            Round <span id="current-round">–</span> of
-            <span id="total-rounds">–</span>
-          </h3>
-        </div>
-        <div><h3 id="round-timer"></h3></div>
-      </div>
-
-      <p id="game-status">Whose song is this? Tap a player.</p>
+      <p class="status" id="game-status" aria-live="polite"></p>
       <div class="players" id="players"></div>
-      <div id="end-controls"></div>
-    </section>
 
-    <div class="background">
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
-      <span></span>
+      <section class="card stack" id="results" hidden>
+        <h2>Final leaderboard</h2>
+        <ol class="leaderboard" id="leaderboard"></ol>
+        <div class="end-controls" id="end-controls"></div>
+      </section>
+    </main>
+
+    <div class="background" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
       <span></span>
     </div>
+
+    <script src="/js/players.js"></script>
     <script src="/js/game.js"></script>
     <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
   </body>

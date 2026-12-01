@@ -48,7 +48,11 @@ app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/login", (req, res) => {
   const state = crypto.randomBytes(12).toString("hex");
-  res.cookie(stateKey, state, { httpOnly: true, sameSite: "lax" });
+  res.cookie(stateKey, state, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+  });
   res.redirect(
     "https://accounts.spotify.com/authorize?" +
       querystring.stringify({
@@ -138,6 +142,12 @@ app.get("/game/:roomNumber", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "game.html"));
 });
 
-app.listen(port, () => {
-  console.log(`Spotify Roulette running at http://${canonicalHost}`);
-});
+// On Vercel the app is exported as a serverless function (see api/index.js);
+// locally we start a normal server.
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Spotify Roulette running at http://${canonicalHost}`);
+  });
+}
+
+export default app;

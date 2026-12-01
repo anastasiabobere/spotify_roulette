@@ -2,12 +2,27 @@ import mysql from "mysql2/promise";
 import dotenv from "dotenv";
 dotenv.config();
 
+// Hosted databases (TiDB Cloud, Aiven, Railway…) need TLS: set DATABASE_SSL=true.
+const ssl =
+  process.env.DATABASE_SSL === "true"
+    ? { minVersion: "TLSv1.2", rejectUnauthorized: true }
+    : undefined;
+
+// Either a single DATABASE_URL (mysql://user:pass@host:port/db)
+// or the separate DATABASE_* variables.
 const db = mysql.createPool({
-  host: process.env.DATABASE_HOST,
-  user: process.env.DATABASE_USER,
-  password: process.env.DATABASE_PASSWORD,
-  database: process.env.DATABASE_NAME,
-  port: process.env.DATABASE_PORT || 3306, // Use default MySQL port if not defined
+  ...(process.env.DATABASE_URL
+    ? { uri: process.env.DATABASE_URL }
+    : {
+        host: process.env.DATABASE_HOST,
+        user: process.env.DATABASE_USER,
+        password: process.env.DATABASE_PASSWORD,
+        database: process.env.DATABASE_NAME,
+        port: Number(process.env.DATABASE_PORT) || 3306,
+      }),
+  ssl,
+  // Keep this small: on Vercel every function instance gets its own pool.
+  connectionLimit: Number(process.env.DATABASE_POOL_SIZE) || 5,
 });
 
 // Ensure required tables exist

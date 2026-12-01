@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/room/:roomNumber", "destination": "/room.html" },
+    { "source": "/game/:roomNumber", "destination": "/game.html" },
+    { "source": "/(.*)", "destination": "/api" }
+  ]
+}
